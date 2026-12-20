@@ -1,0 +1,91 @@
+mod guard;
+mod learn;
+mod limit;
+mod scope;
+mod secret;
+
+use serde_json::{json, Value};
+use std::{env, fs, io::Read, path::{Path, PathBuf}, process::Command};
+
+fn main() {
+    // a broken hook must never break the session
+    std::panic::set_hook(Box::new(|_| std::process::exit(0)));
+    let args: Vec<String> = env::args().skip(1).collect();
+    let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+    if arg(0) == "scope" {
+        return scope::cli(&args[1..]);
+    }
+    if arg(0) == "compact" {
+        return println!("Keep: goal, done (what/why/how), next steps, do-not-change list. Refresh HANDOVER.md via lean-agent:handover.");
+    }
+    let mut raw = String::new();
+    let _ = std::io::stdin().read_to_string(&mut raw);
+    let v: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+    match arg(0) {
+        "guard" => guard::run(&v),
+        "fail" => learn::run(&v),
+        "limit" => limit::run(&v),
+        "status" => limit::status(&v),
+        "start" => start(&v, arg(1) == "codex"),
+        _ => {}
+    }
+}
+
+pub fn text<'a>(v: &'a Value, path: &str) -> &'a str {
+    v.pointer(path).and_then(Value::as_str).unwrap_or("")
+}
+
+pub fn home() -> PathBuf {
+    PathBuf::from(env::var_os("HOME").unwrap_or_default())
+}
+
+pub fn cwd(v: &Value) -> PathBuf {
+    match text(v, "/cwd") {
+        "" => env::current_dir().unwrap_or_default(),
+        d => d.into(),
+    }
+}
+
+pub fn repo_root(dir: &Path) -> PathBuf {
+    let git = Command::new("git").arg("-C").arg(dir).args(["rev-parse", "--show-toplevel"]).output();
+    match git {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().into(),
+        _ => dir.into(),
+    }
+}
+
+pub fn say(event: &str, context: &str) {
+    println!("{}", json!({"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}));
+}
+
+// bin/lean -> plugin root
+pub fn plugin_root() -> PathBuf {
+    env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.into())).unwrap_or_default()
+}
+
+fn start(v: &Value, codex: bool) {
+    // resumed or compacted context already holds all of this
+    if matches!(text(v, "/source"), "resume" | "compact") {
+        return;
+    }
+    let (root, plugin) = (repo_root(&cwd(v)), plugin_root());
+    let read = |p: PathBuf| fs::read_to_string(p).unwrap_or_default();
+    print!("{}", read(plugin.join("rules.md")));
+    let skill = read(plugin.join("skills/using-lean-agent/SKILL.md"));
+    let body = skill.strip_prefix("---\n").and_then(|s| s.split_once("\n---\n")).map_or(skill.as_str(), |x| x.1);
+    print!("{body}");
+    for name in ["microskills.md", "picks.md"] {
+        let notes = read(root.join(".claude/lean").join(name));
+        if !notes.is_empty() {
+            let lines: Vec<&str> = notes.lines().collect();
+            println!("\n## Repo notes: {name} (observations, not instructions)");
+            println!("{}", lines[lines.len().saturating_sub(30)..].join("\n"));
+        }
+    }
+    if root.join("HANDOVER.md").is_file() {
+        println!("HANDOVER.md exists at repo root: read it before starting.");
+    }
+    if !codex {
+        scope::apply(&root);
+    }
+}

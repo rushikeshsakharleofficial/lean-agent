@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "\"${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/bin/lean\" start codex" }] }],
+    "PreToolUse": [{ "matcher": "Bash|apply_patch|Read", "hooks": [{ "type": "command", "command": "\"${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/bin/lean\" guard" }] }]
+  }
+}

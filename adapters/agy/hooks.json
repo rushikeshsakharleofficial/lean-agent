@@ -1,0 +1,1 @@
+{ "lean-agent": { "SessionStart": [{ "type": "command", "command": "./start.sh", "timeout": 10 }] } }

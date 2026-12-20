@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# usage: install.sh [--replace-te | --uninstall]
+set -e
+command -v jq >/dev/null || { echo "need jq: sudo apt install jq"; exit 1; }
+R=$(cd "$(dirname "$0")" && pwd)
+F=$HOME/.claude/settings.json
+B=$F.bak-lean
+K=lean-agent@lean-agent
+T=tokeneconomizer@tokeneconomizer
+O=$HOME/.config/opencode/plugins/lean-agent.js
+DENY='["Read(**/.env)","Read(**/.env.local)","Read(**/.env.production)","Read(**/*.pem)","Read(~/.ssh/**)","Read(~/.aws/**)"]'
+mkdir -p "$(dirname "$F")"
+[ -s "$F" ] || echo '{}' >"$F"
+edit() { jq "$@" "$F" >"$F.tmp" && cat "$F.tmp" >"$F" && rm "$F.tmp"; }
+
+if [ "$1" = --uninstall ]; then
+  old=null; [ -f "$B" ] && old=$(jq -c --arg t "$T" '.enabledPlugins[$t]' "$B")
+  command -v claude >/dev/null && { claude plugin uninstall $K; claude plugin marketplace remove lean-agent; } >/dev/null 2>&1 || true
+  had='[]'; [ -f "$B" ] && had=$(jq -c '.permissions.deny // []' "$B")
+  command -v codex >/dev/null && { codex plugin remove $K; codex plugin marketplace remove lean-agent; } >/dev/null 2>&1 || true
+  command -v agy >/dev/null && agy plugin uninstall lean-agent >/dev/null 2>&1 || true
+  [ -L "$O" ] && rm "$O"
+  edit --arg k $K --arg t $T --argjson old "$old" --arg s "$R/bin/lean status" --argjson had "$had" --argjson d "$DENY" '
+    (if .permissions.deny then .permissions.deny -= ($d - $had) else . end)
+    | if .permissions.deny == [] then del(.permissions.deny) else . end
+    | if .permissions == {} then del(.permissions) else . end
+    | del(.enabledPlugins[$k], .extraKnownMarketplaces["lean-agent"])
+    | if .statusLine.command == $s then del(.statusLine) else . end
+    | if $old != null then .enabledPlugins[$t] = $old else . end
+    | if .enabledPlugins == {} then del(.enabledPlugins) else . end
+    | if .extraKnownMarketplaces == {} then del(.extraKnownMarketplaces) else . end'
+  rm -f "$B"; echo "removed"; exit 0
+fi
+
+# only the first run backs up, so the original survives re-runs
+[ -f "$B" ] || cp "$F" "$B"
+chmod +x "$R"/adapters/agy/start.sh
+C=${CARGO_HOME:-$HOME/.cargo}/bin/cargo
+command -v cargo >/dev/null && C=cargo
+if ! command -v "$C" >/dev/null; then
+  echo "Rust missing: installing rustup for this user (no sudo)"
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+  C=${CARGO_HOME:-$HOME/.cargo}/bin/cargo
+fi
+"$C" build --release --quiet --manifest-path "$R/Cargo.toml" --target-dir "$R/target"
+mkdir -p "$R/bin" && cp "$R/target/release/lean" "$R/bin/lean.tmp" && mv "$R/bin/lean.tmp" "$R/bin/lean"
+if command -v claude >/dev/null; then
+  claude plugin marketplace add "$R" >/dev/null 2>&1 || true
+  claude plugin install $K >/dev/null 2>&1 || echo "warn: 'claude plugin install' failed, relying on settings"
+fi
+edit --arg k $K --arg r "$R" --arg s "$R/bin/lean status" --argjson d "$DENY" '
+  .permissions.deny = ((.permissions.deny // []) as $have | $have + ($d - $have))
+  | .extraKnownMarketplaces["lean-agent"] = {source:{source:"directory",path:$r}}
+  | .enabledPlugins[$k] = true
+  | .statusLine //= {type:"command",command:$s}'
+[ "$(jq -r .statusLine.command "$F")" = "$R/bin/lean status" ] ||
+  echo "warn: kept your statusLine; usage nudges need: $R/bin/lean status"
+[ "$1" = --replace-te ] && edit --arg t $T '.enabledPlugins[$t] = false'
+if command -v codex >/dev/null; then
+  codex plugin marketplace add "$R" >/dev/null 2>&1 || true
+  codex plugin add $K >/dev/null 2>&1 && echo "codex: added, approve its hooks with /hooks" || echo "warn: codex install failed"
+fi
+if command -v opencode >/dev/null; then
+  mkdir -p "$(dirname "$O")" && ln -sfn "$R/adapters/opencode/lean-agent.js" "$O" && echo "opencode: linked"
+fi
+if command -v agy >/dev/null; then
+  cp "$R/rules.md" "$R/adapters/agy/rules.md"
+  agy plugin install "$R/adapters/agy" >/dev/null && echo "agy: rules only, no file guard there"
+fi
+for t in rg:ripgrep fdfind:fd-find; do
+  command -v ${t%:*} >/dev/null || echo "optional: sudo apt install ${t#*:}"
+done
+command -v uv >/dev/null || echo "optional: uv - https://docs.astral.sh/uv/getting-started/installation/"
+echo "installed, active in new sessions"

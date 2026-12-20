@@ -1,0 +1,6 @@
+{
+  "name": "lean-agent",
+  "description": "Token optimizer marketplace",
+  "owner": { "name": "rushikesh" },
+  "plugins": [{ "name": "lean-agent", "source": "./", "description": "Token optimizer" }]
+}
