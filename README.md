@@ -20,5 +20,5 @@ In code repos, unrelated content plugins and connectors are switched off (`bin/l
 | opencode | yes | yes | yes | no |
 | agy | yes | no | no | no |
 
-Skills: `lean-agent:handover`, `doctor`, `learn`, `tools`. Hooks are one Rust binary, built by `install.sh` (needs `jq`, `git`; installs rustup if missing).
+Skills: `lean-agent:handover`, `doctor`, `learn`, `tools`. Hooks are one Rust binary, built by `install.sh` (needs `jq`, `git`; installs rustup if missing). It also installs missing `rg` and `fd` (apt, asks for sudo) and `uv`.
 Learned notes live in `<repo>/.claude/lean/`.

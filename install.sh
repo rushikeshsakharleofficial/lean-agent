@@ -85,8 +85,23 @@ if command -v agy >/dev/null; then
   cp "$R/rules.md" "$R/adapters/agy/rules.md"
   agy plugin install "$R/adapters/agy" >/dev/null && echo "agy: rules only, no file guard there"
 fi
-for t in rg:ripgrep fdfind:fd-find; do
-  command -v ${t%:*} >/dev/null || echo "optional: sudo apt install ${t#*:}"
-done
-command -v uv >/dev/null || echo "optional: uv - https://docs.astral.sh/uv/getting-started/installation/"
+# CLI tools the rules rely on; a failure here never undoes the install
+deps() {
+  local pkgs=() sudo=sudo
+  command -v rg >/dev/null || pkgs+=(ripgrep)
+  command -v fdfind >/dev/null || command -v fd >/dev/null || pkgs+=(fd-find)
+  [ $EUID = 0 ] && sudo=
+  if [ ${#pkgs[@]} != 0 ]; then
+    # ask for the password before the spinner hides the prompt
+    if command -v apt-get >/dev/null && { [ -z "$sudo" ] || sudo -n true 2>/dev/null || { [ -t 1 ] && sudo -v; }; }; then
+      step "Installing ${pkgs[*]}" $sudo apt-get install -y "${pkgs[@]}" || echo "warn: run: sudo apt-get update && sudo apt-get install ${pkgs[*]}"
+    else
+      echo "warn: install with your package manager: ${pkgs[*]}"
+    fi
+  fi
+  command -v uv >/dev/null || [ -x "$HOME/.local/bin/uv" ] && return
+  uv_get() { set -o pipefail; curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh; }
+  step "Installing uv to ~/.local/bin" uv_get || echo "warn: uv not installed"
+}
+[ -n "$LEAN_NO_DEPS" ] || deps
 echo "installed, active in new sessions"

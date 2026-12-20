@@ -4,6 +4,7 @@ R=$(cd "$(dirname "$0")/.." && pwd)
 export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
 "$CARGO_HOME/bin/cargo" build --release --quiet --manifest-path "$R/Cargo.toml" || exit 1
 mkdir -p "$R/bin" && cp "$R/target/release/lean" "$R/bin/lean"
+export LEAN_NO_DEPS=1
 T=$(mktemp -d); export HOME=$T; unset VIRTUAL_ENV
 git init -q "$T/repo"; cd "$T/repo"
 fail=0
