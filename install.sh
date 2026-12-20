@@ -11,6 +11,23 @@ O=$HOME/.config/opencode/plugins/lean-agent.js
 DENY='["Read(**/.env)","Read(**/.env.local)","Read(**/.env.production)","Read(**/*.pem)","Read(~/.ssh/**)","Read(~/.aws/**)"]'
 mkdir -p "$(dirname "$F")"
 [ -s "$F" ] || echo '{}' >"$F"
+LOG=$(mktemp); pid=
+trap 'rm -f "$LOG"; [ -t 1 ] && printf "\033[?25h"' EXIT
+trap '[ -n "$pid" ] && kill $pid 2>/dev/null; exit 130' INT TERM
+ok() { [ -t 1 ] && printf '\r\033[K\033[32m✔\033[0m %s\n' "$1" || echo "ok: $1"; }
+# step "label" cmd...: spinner on a terminal, output shown only on failure
+step() {
+  local msg=$1 i=0 rc=0 f=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏); shift
+  "$@" >"$LOG" 2>&1 & pid=$!
+  if [ -t 1 ]; then
+    printf '\033[?25l'
+    while kill -0 $pid 2>/dev/null; do printf '\r\033[36m%s\033[0m %s ' "${f[i++ % 10]}" "$msg"; sleep 0.1; done
+  fi
+  wait $pid || rc=$?
+  pid=
+  [ $rc = 0 ] && { ok "$msg"; return; }
+  printf '\r\033[K✘ %s\n' "$msg"; tail -n 20 "$LOG"; return $rc
+}
 edit() { jq "$@" "$F" >"$F.tmp" && cat "$F.tmp" >"$F" && rm "$F.tmp"; }
 
 if [ "$1" = --uninstall ]; then
@@ -38,27 +55,28 @@ chmod +x "$R"/adapters/agy/start.sh
 C=${CARGO_HOME:-$HOME/.cargo}/bin/cargo
 command -v cargo >/dev/null && C=cargo
 if ! command -v "$C" >/dev/null; then
-  echo "Rust missing: installing rustup for this user (no sudo)"
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+  rustup_get() { set -o pipefail; curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path; }
+  step "Installing Rust for this user (no sudo)" rustup_get
   C=${CARGO_HOME:-$HOME/.cargo}/bin/cargo
 fi
-"$C" build --release --quiet --manifest-path "$R/Cargo.toml" --target-dir "$R/target"
+step "Building the hook binary" "$C" build --release --quiet --manifest-path "$R/Cargo.toml" --target-dir "$R/target"
 mkdir -p "$R/bin" && cp "$R/target/release/lean" "$R/bin/lean.tmp" && mv "$R/bin/lean.tmp" "$R/bin/lean"
 if command -v claude >/dev/null; then
   claude plugin marketplace add "$R" >/dev/null 2>&1 || true
-  claude plugin install $K >/dev/null 2>&1 || echo "warn: 'claude plugin install' failed, relying on settings"
+  step "Claude Code plugin" claude plugin install $K || echo "warn: 'claude plugin install' failed, relying on settings"
 fi
 edit --arg k $K --arg r "$R" --arg s "$R/bin/lean status" --argjson d "$DENY" '
   .permissions.deny = ((.permissions.deny // []) as $have | $have + ($d - $have))
   | .extraKnownMarketplaces["lean-agent"] = {source:{source:"directory",path:$r}}
   | .enabledPlugins[$k] = true
   | .statusLine //= {type:"command",command:$s}'
+ok "Claude Code settings"
 [ "$(jq -r .statusLine.command "$F")" = "$R/bin/lean status" ] ||
   echo "warn: kept your statusLine; usage nudges need: $R/bin/lean status"
 [ "$1" = --replace-te ] && edit --arg t $T '.enabledPlugins[$t] = false'
 if command -v codex >/dev/null; then
   codex plugin marketplace add "$R" >/dev/null 2>&1 || true
-  codex plugin add $K >/dev/null 2>&1 && echo "codex: added, approve its hooks with /hooks" || echo "warn: codex install failed"
+  step "Codex plugin" codex plugin add $K && echo "  approve its hooks in Codex with /hooks" || echo "warn: codex install failed"
 fi
 if command -v opencode >/dev/null; then
   mkdir -p "$(dirname "$O")" && ln -sfn "$R/adapters/opencode/lean-agent.js" "$O" && echo "opencode: linked"
