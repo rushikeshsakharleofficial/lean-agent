@@ -1,6 +1,7 @@
 {
   "name": "lean-agent",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Token optimizer: terse replies, tight commands, .venv and secret-file guard",
   "author": { "name": "rushikesh" },
   "hooks": "./hooks/codex.json",

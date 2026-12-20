@@ -94,3 +94,7 @@ The secret guard is not a sandbox. A script or a directory-wide search can still
 cargo test        # unit tests
 bash test/run.sh  # hook and installer checks
 ```
+
+## License
+
+[MIT](LICENSE)
