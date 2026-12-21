@@ -6,3 +6,4 @@
 - Code: shortest readable form (`a && b || c` only when b cannot fail), plain names, one-line why-comments, no banners or essays.
 - Made a mistake or hit a repo quirk: record it with lean-agent:learn.
 - Never read or write secret files (.env, keys); use the .example file.
+- Same request asked repeatedly: record it as a micro-skill with lean-agent:learn, then follow it unasked.
