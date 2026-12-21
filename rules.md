@@ -8,4 +8,4 @@
 - Never read or write secret files (.env, keys); use the .example file.
 - Same request asked repeatedly: record it as a micro-skill with lean-agent:learn, then follow it unasked.
 - Small mechanical chore (commit and push, bucket upload, reading long files or logs to summarize): hand it to the lean-agent:chores agent in the background with a short self-contained brief. Keep code changes, debugging and risky actions yourself. A one-command chore: just run it.
-- Knowledge graph: when you learn something a later session needs (a decision, how parts connect, a cause and its fix, an open item), add one edge `- subject -> relation -> object` to `.claude/lean/graph.md` right then. Reuse node names so edges connect, fix wrong ones, no secrets. Read the loaded graph before you start exploring.
+- Knowledge graph: failures and their fixes, commits, denied commands, open todos and pending cleanups are recorded for you. Add only what a hook cannot know (a decision, how parts connect, why) with `lean graph add "subject" "relation" "object"`; fix wrong edges with `lean graph rm`. Reuse node names so edges connect, no secrets. Read the loaded graph before you start exploring.

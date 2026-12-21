@@ -1,5 +1,5 @@
 // PreToolUse: secret files, .venv, and short hints for noisy commands
-use crate::{cwd, repo_root, say, secret, text};
+use crate::{cwd, graph, repo_root, say, secret, text};
 use serde_json::{json, Value};
 use std::{env, fs, path::Path};
 
@@ -12,6 +12,7 @@ fn deny(reason: &str) {
 fn block(path: &str, dir: &Path) {
     secret::example(&dir.join(path));
     let name = path.rsplit('/').next().unwrap_or(path);
+    graph::add(&repo_root(dir), name, "do not", "read, use the .example file");
     deny(&format!("Secret file blocked: {name}. Use the .example file (keys only, no values)."));
 }
 
@@ -140,6 +141,8 @@ pub fn run(v: &Value) {
     if env::var_os("VIRTUAL_ENV").map_or(true, |e| e.is_empty()) {
         let has_venv = dir.join(".venv").is_dir() || repo_root(&dir).join(".venv").is_dir();
         if let Some(reason) = venv_error(cmd, has_venv) {
+            let head: Vec<&str> = cmd.split_whitespace().take(2).collect();
+            graph::add(&repo_root(&dir), &head.join(" "), "do not", reason);
             return deny(reason);
         }
     }

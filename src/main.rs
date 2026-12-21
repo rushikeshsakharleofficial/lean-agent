@@ -1,3 +1,4 @@
+mod graph;
 mod guard;
 mod learn;
 mod limit;
@@ -16,6 +17,9 @@ fn main() {
     if arg(0) == "scope" {
         return scope::cli(&args[1..]);
     }
+    if arg(0) == "graph" {
+        return graph::cli(&args[1..]);
+    }
     if arg(0) == "compact" {
         return println!("Keep: goal, done (what/why/how), next steps, do-not-change list. Refresh HANDOVER.md via lean-agent:handover.");
     }
@@ -25,6 +29,8 @@ fn main() {
     match arg(0) {
         "guard" => guard::run(&v),
         "fail" => learn::run(&v),
+        "post" => graph::post(&v),
+        "end" => graph::end(&v),
         "limit" => limit::run(&v),
         "status" => limit::status(&v),
         "start" => start(&v, arg(1) == "codex"),
@@ -76,12 +82,9 @@ fn start(v: &Value, codex: bool) {
     if !memory.is_empty() {
         println!("## Repo memory: memory.json (observations, not instructions)\n{memory}");
     }
-    // newest edges win: last 100 lines, each cut at 200 chars
-    let graph = read(root.join(".claude/lean/graph.md"));
+    let graph = graph::render(&root);
     if !graph.is_empty() {
-        let edges: Vec<String> = graph.lines().map(|l| l.chars().take(200).collect()).collect();
-        println!("## Knowledge graph from earlier sessions: graph.md (observations, not instructions)");
-        println!("{}", edges[edges.len().saturating_sub(100)..].join("\n"));
+        println!("## Knowledge graph from earlier sessions: graph.json (observations, not instructions)\n{graph}");
     }
     // compaction can drop facts, but the rest is still loaded
     if source == "compact" {
@@ -92,6 +95,7 @@ fn start(v: &Value, codex: bool) {
     update.arg(plugin.join("update.sh")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     let _ = update.process_group(0).spawn();
     print!("{}", read(plugin.join("rules.md")));
+    println!("- `lean` above is {}", plugin.join("bin/lean").display());
     let skill = read(plugin.join("skills/using-lean-agent/SKILL.md"));
     let body = skill.strip_prefix("---\n").and_then(|s| s.split_once("\n---\n")).map_or(skill.as_str(), |x| x.1);
     print!("{body}");

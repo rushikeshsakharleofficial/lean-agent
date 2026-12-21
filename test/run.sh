@@ -53,8 +53,36 @@ ok "normal command silent"   '[ -z "$(guard "cargo build")" ]'
 ok "resume start silent"     '[ -z "$(echo "{\"source\":\"resume\",\"cwd\":\"$PWD\"}" | "$R/bin/lean" start)" ]'
 mkdir -p .claude/lean && echo '{"db":"postgres"}' > .claude/lean/memory.json
 ok "compact reloads memory" 'echo "{\"source\":\"compact\",\"cwd\":\"$PWD\"}" | "$R/bin/lean" start | grep -q postgres'
-echo '- api -> stores in -> sqlite' > .claude/lean/graph.md
+echo '- api -> stores in -> sqlite' > .claude/lean/graph.md; rm -f .claude/lean/graph.json
 ok "start loads graph"       'echo "{\"cwd\":\"$PWD\"}" | "$R/bin/lean" start | grep -q "stores in -> sqlite"'
+
+G=.claude/lean/graph.json
+hook() { jq -nc --arg d "$PWD" --arg s "$2" --arg t "$3" --argjson i "$4" '{cwd:$d,session_id:$s,tool_name:$t,tool_input:$i,error:"Exit code 101\nerror: no such command token=abc123"}' | "$R/bin/lean" "$1"; }
+bash_() { hook "$1" s9 Bash "$(jq -nc --arg c "$2" '{command:$c}')"; }
+edit() { hook post "$1" Edit "{\"file_path\":\"$PWD/$2\"}"; }
+shown() { echo "{\"cwd\":\"$PWD\"}" | "$R/bin/lean" start; }
+"$R/bin/lean" graph add web "talks to" api
+ok "graph.json indexed"      'jq -e ".nodes[.edges[-1][0]] == \"web\" and .rels[.edges[-1][1]] == \"talks to\"" $G >/dev/null'
+"$R/bin/lean" graph rm web "talks to"
+ok "graph rm drops node"     '! jq -e ".nodes | index(\"web\")" $G >/dev/null'
+bash_ fail "cargo bulid"; edit s9 src/a.rs; bash_ post "cargo bulid"
+ok "fix recorded"            'shown | grep -q "no such command.* -> fixed by editing -> src/a.rs"'
+ok "graph secret masked"     '! grep -q abc123 $G'
+edit p1 x.rs; edit p1 y.rs; hook end p1 "" "{}"
+ok "one session: no pair"    '! shown | grep -q "changes with"'
+edit p2 y.rs; edit p2 x.rs; hook end p2 "" "{}"
+ok "two sessions: pair"      'shown | grep -q "x.rs -> changes with -> y.rs"'
+git add big && git -c user.name=t -c user.email=t@t commit -qm seed; bash_ post "git commit -m seed"
+ok "commit recorded"         'shown | grep -q "commit \"seed\" -> touched -> big"'
+ok "denial recorded"         'guard "pip install x" >/dev/null; shown | grep -q "pip install -> do not ->"'
+hook post s9 TodoWrite '{"todos":[{"content":"write docs","status":"pending"}]}'
+ok "todo left pending"       'shown | grep -q "write docs -> left -> pending"'
+hook post s9 TodoWrite '{"todos":[{"content":"write docs","status":"completed"}]}'
+ok "todo done: removed"      '! shown | grep -q "write docs"'
+bash_ post "docker compose up -d"
+ok "cleanup pending"         'shown | grep -q "needs cleanup -> docker compose down"'
+bash_ post "docker compose down"
+ok "cleanup done: removed"   '! shown | grep -q "needs cleanup"'
 
 mkdir -p "$T"/.claude/plugins/synced/a/{claude-seo,remotion,superpowers}
 git init -q "$T/code"; touch "$T/code/Cargo.toml"

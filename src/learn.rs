@@ -1,10 +1,10 @@
 // failed command; the same error in 2 sessions becomes a repo micro-skill (silent)
-use crate::{cwd, repo_root, text};
+use crate::{cwd, graph, repo_root, text};
 use serde_json::Value;
 use std::{fs, io::Write};
 
 // secrets are masked before anything touches disk
-fn mask(line: &str) -> String {
+pub fn mask(line: &str) -> String {
     let secret = ["token", "key", "secret", "password", "passwd", "authorization", "bearer"];
     let mut out: Vec<String> = Vec::new();
     let mut hide = false;
@@ -42,14 +42,9 @@ pub fn run(v: &Value) {
     if cmd.is_empty() || err.is_empty() {
         return;
     }
-    let dir = repo_root(&cwd(v)).join(".claude/lean");
-    if fs::create_dir_all(&dir).is_err() {
-        return;
-    }
-    let ignore = dir.join(".gitignore");
-    if !ignore.exists() {
-        let _ = fs::write(ignore, "fails.tsv\nscope.json\nmemory.json\ngraph.md\n");
-    }
+    let root = repo_root(&cwd(v));
+    graph::failed(&root, v, &cmd, &err);
+    let dir = graph::dir(&root);
     let key = hash(&format!("{}|{err}", cmd.split(' ').next().unwrap_or("")));
     let row = format!("{key}\t{}", text(v, "/session_id"));
     let fails = dir.join("fails.tsv");

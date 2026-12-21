@@ -17,7 +17,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 - **Auto-update:** a `curl` install checks once a day at session start and runs the new installer in the background (log: `bin/update.log`). Set `LEAN_NO_UPDATE=1` to turn it off.
 - **Quiet hooks:** they print only when there is something to say.
 - **Haiku chores:** hands commits, uploads and summaries to a small background agent (Claude Code).
-- **Knowledge graph:** what the agent learns is saved as `subject -> relation -> object` lines in `.claude/lean/graph.md` and loaded into every new session, headless runs included.
+- **Knowledge graph:** what the agent learns is saved as `subject -> relation -> object` edges in an indexed `.claude/lean/graph.json` and loaded into every new session, headless runs included. In Claude Code the hooks record error fixes, commits, files changed together, denied commands, open todos and pending cleanups with no model call; the agent adds decisions with `lean graph add`.
 
 ## Install
 
