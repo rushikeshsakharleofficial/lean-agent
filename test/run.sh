@@ -65,7 +65,7 @@ ok "scope leaves superpowers" '! grep -q superpowers "$L"'
 (cd "$T/code" && "$R/bin/lean" scope --enable claude-seo >/dev/null)
 "$R/bin/lean" scope "$T/code" >/dev/null
 ok "enable sticks"           '! grep -q claude-seo "$L"'
-ok "opencode blocks .env"    'node --input-type=module -e "const p=await (await import(\"$R/adapters/opencode/lean-agent.js\")).default({directory:\"$PWD\"}); await p[\"tool.execute.before\"]({tool:\"read\"},{args:{filePath:\".env\"}}).then(()=>process.exit(1),()=>{})"'
+ok "opencode V2 and V1 hooks" 'node "$R/test/opencode.mjs" "$R"'
 ok "agy injects rules"       'bash "$R/adapters/agy/start.sh" | jq -e ".injectSteps[0]" >/dev/null'
 ok "versions match"          'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" "$R/Cargo.toml"); ! jq -r .version "$R"/.claude-plugin/plugin.json "$R"/.codex-plugin/plugin.json "$R"/adapters/agy/plugin.json | grep -qvx "$v"'
 U=$T/.local/share/lean-agent; mkdir -p "$U/bin" "$T/stub"; cp "$R/update.sh" "$U"
