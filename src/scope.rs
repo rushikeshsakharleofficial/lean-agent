@@ -98,15 +98,16 @@ pub fn apply(root: &Path) {
         return;
     }
     let (plugins, connectors) = unneeded(root);
-    if plugins.is_empty() {
-        return;
-    }
     let dir = root.join(".claude/lean");
     let settings = root.join(".claude/settings.local.json");
     let state = dir.join("scope.json");
     // unreadable files are left alone, never overwritten
     let (Some(mut f), Some(mut s)) = (load(&settings, json!({})), load(&state, json!({"off": [], "keep": []}))) else { return };
     let before = (f.clone(), s.clone());
+    // no Co-Authored-By or PR byline; the user's own setting wins
+    if f.get("attribution").is_none() && f.get("includeCoAuthoredBy").is_none() {
+        f["attribution"] = json!({"commit": "", "pr": ""});
+    }
     let keep = strings(&s["keep"]);
     let kept = |n: &str| keep.iter().any(|k| k == n);
     for p in plugins.into_iter().filter(|p| !kept(p) && synced(p)) {
@@ -128,10 +129,13 @@ pub fn apply(root: &Path) {
         add(&mut s["off"], c);
     }
     if (&f, &s) != (&before.0, &before.1) {
-        let _ = fs::create_dir_all(&dir);
+        let _ = fs::create_dir_all(root.join(".claude"));
         save(&settings, &f);
-        save(&state, &s);
-        let _ = fs::write(dir.join(".gitignore"), "scope.json\nfails.tsv\n");
+        if s != before.1 {
+            let _ = fs::create_dir_all(&dir);
+            save(&state, &s);
+            let _ = fs::write(dir.join(".gitignore"), "scope.json\nfails.tsv\n");
+        }
         let exclude = root.join(".git/info/exclude");
         let text = fs::read_to_string(&exclude).unwrap_or_default();
         if exclude.parent().is_some_and(Path::is_dir) && !text.contains(".claude/settings.local.json") {

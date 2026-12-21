@@ -94,6 +94,11 @@ mkdir -p "$T"/.claude/plugins/synced/a/{claude-seo,remotion,superpowers}
 git init -q "$T/code"; touch "$T/code/Cargo.toml"
 "$R/bin/lean" scope "$T/code" >/dev/null
 L="$T/code/.claude/settings.local.json"
+ok "co-author off"           '[ "$(jq -r .attribution.commit "$L")" = "" ] && jq -e ".attribution.pr == \"\"" "$L" >/dev/null'
+git init -q "$T/docs"; "$R/bin/lean" scope "$T/docs" >/dev/null
+ok "co-author off, no code"  'jq -e ".attribution.commit == \"\"" "$T/docs/.claude/settings.local.json" >/dev/null'
+echo '{"includeCoAuthoredBy":true}' >"$T/docs/.claude/settings.local.json"; "$R/bin/lean" scope "$T/docs" >/dev/null
+ok "own choice kept"         '! grep -q attribution "$T/docs/.claude/settings.local.json"'
 ok "scope disables seo"      '[ "$(jq ".enabledPlugins[\"claude-seo@synced\"]" "$L")" = false ]'
 ok "scope leaves superpowers" '! grep -q superpowers "$L"'
 (cd "$T/code" && "$R/bin/lean" scope --enable claude-seo >/dev/null)
