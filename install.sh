@@ -63,7 +63,8 @@ fi
 [ -f "$B" ] || cp "$F" "$B"
 chmod +x "$R"/adapters/agy/start.sh
 old=$(cat "$R/bin/version" 2>/dev/null || true)
-if [ -n "$old" ] && [ "$old" != "$V" ]; then echo "lean-agent v$old -> v$V"; else echo "lean-agent v$V"; fi
+ver=v$V
+[ -z "$old" ] || [ "$old" = "$V" ] || ver="v$old -> v$V"
 # build and settings are counted above; one more per optional part
 for c in claude codex opencode agy; do command -v $c >/dev/null && total=$((total + 1)); done
 [ -n "$LEAN_NO_DEPS" ] || total=$((total + 1))
@@ -125,4 +126,4 @@ deps() {
 [ -n "$LEAN_NO_DEPS" ] || deps
 done_n=$total
 [ -t 1 ] && printf '\r\033[K%s\n' "$(bar)"
-echo "lean-agent v$V installed, active in new sessions"
+echo "lean-agent $ver installed, active in new sessions"

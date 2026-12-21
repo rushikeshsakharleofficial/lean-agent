@@ -47,9 +47,7 @@ fi
 # the installer chmods files; that is not a user change
 [[ -z $(git -C "$dest" -c core.fileMode=false status --porcelain --untracked-files=no) ]] || die 'Existing checkout has tracked changes; refusing to run.'
 if [[ $(git -C "$dest" rev-parse HEAD) != "$rev" && "${1:-}" != --uninstall ]]; then
-  printf 'Updating Lean Agent...\n'
   git -C "$dest" fetch -q --depth=1 origin "$rev"
   git -C "$dest" -c core.fileMode=false -c advice.detachedHead=false checkout -f --detach -q "$rev"
 fi
-printf 'Lean Agent source: %s (%s)\n' "$dest" "$rev"
 exec bash "$dest/install.sh" "$@"
