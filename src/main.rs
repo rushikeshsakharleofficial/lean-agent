@@ -1,3 +1,4 @@
+mod gc;
 mod graph;
 mod guard;
 mod learn;
@@ -17,6 +18,13 @@ fn main() {
     if arg(0) == "scope" {
         return scope::cli(&args[1..]);
     }
+    if arg(0) == "gc" {
+        return gc::cli(&args[1..]);
+    }
+    // the cleanup's own model call runs no hooks
+    if env::var_os("LEAN_GC").is_some() {
+        return;
+    }
     if arg(0) == "graph" {
         return graph::cli(&args[1..]);
     }
@@ -30,7 +38,10 @@ fn main() {
         "guard" => guard::run(&v),
         "fail" => learn::run(&v),
         "post" => graph::post(&v),
-        "end" => graph::end(&v),
+        "end" => {
+            graph::end(&v);
+            gc::end(&v);
+        }
         "limit" => limit::run(&v),
         "status" => limit::status(&v),
         "start" => start(&v, arg(1) == "codex"),
@@ -77,6 +88,9 @@ pub fn plugin_root() -> PathBuf {
 }
 
 fn start(v: &Value, codex: bool) {
+    if !codex {
+        gc::begin(v);
+    }
     // resumed context already holds all of this
     let source = text(v, "/source");
     if source == "resume" {
@@ -100,6 +114,7 @@ fn start(v: &Value, codex: bool) {
     let mut update = Command::new("bash");
     update.arg(plugin.join("update.sh")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     let _ = update.process_group(0).spawn();
+    gc::report(&root);
     print!("{}", read(plugin.join("rules.md")));
     println!("- `lean` above is {}", plugin.join("bin/lean").display());
     let skill = read(plugin.join("skills/using-lean-agent/SKILL.md"));

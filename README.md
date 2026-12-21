@@ -11,6 +11,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 - **Short replies and tight commands:** adds a small rule set at session start and hints when `cat`, `grep -r` or `find /` would print too much.
 - **Secret guard:** blocks reading and writing `.env` and key files. Reading an existing one creates a `.example` file without the values.
 - **`.venv` guard:** blocks system `python`/`pip` in projects with a `.venv`, and `pip install` without one.
+- **Cleans up:** at session end, new untracked junk files are judged by Haiku and moved to `.claude/lean/gc/trash/` for 7 days (`lean gc restore`; off with `LEAN_NO_GC=1`).
 - **Learns from failures:** the same error in two sessions is saved to `<repo>/.claude/lean/microskills.md`.
 - **Handover:** asks the agent to write `HANDOVER.md` at 80% and 90% usage.
 - **Per-project scope:** switches off unrelated content plugins and connectors in code repos.

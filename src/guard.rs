@@ -1,5 +1,5 @@
 // PreToolUse: secret files, .venv, and short hints for noisy commands
-use crate::{cwd, graph, repo_root, say, secret, text};
+use crate::{cwd, gc, graph, repo_root, say, secret, text};
 use serde_json::{json, Value};
 use std::{env, fs, path::Path};
 
@@ -115,6 +115,7 @@ fn hint(cmd: &str, dir: &Path) -> Option<&'static str> {
 }
 
 pub fn run(v: &Value) {
+    gc::created(v);
     let dir = cwd(v);
     let cmd = text(v, "/tool_input/command");
     if text(v, "/tool_name") == "apply_patch" {

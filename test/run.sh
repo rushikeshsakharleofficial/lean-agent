@@ -107,6 +107,27 @@ ok "enable sticks"           '! grep -q claude-seo "$L"'
 ok "opencode V2 and V1 hooks" 'node "$R/test/opencode.mjs" "$R"'
 ok "agy injects rules"       'bash "$R/adapters/agy/start.sh" | jq -e ".injectSteps[0]" >/dev/null'
 ok "versions match"          'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" "$R/Cargo.toml"); ! jq -r .version "$R"/.claude-plugin/plugin.json "$R"/.codex-plugin/plugin.json "$R"/adapters/agy/plugin.json | grep -qvx "$v"'
+git init -q "$T/gc"; cd "$T/gc"; echo old >old.log; echo t >tracked.log; git add tracked.log; mkdir -p "$T/stub2" "$T/bad"
+# fake claude calls everything junk, including files it was never given
+printf '#!/bin/sh\ncat >"$HOME/prompt"\nfor f in old.log tracked.log .env tmp_a made.py user.py; do echo "junk $f"; done\n' >"$T/stub2/claude"
+printf '#!/bin/sh\nexit 1\n' >"$T/bad/claude"; chmod +x "$T/stub2/claude" "$T/bad/claude"
+ev() { jq -nc --arg d "$PWD" --arg f "$1" '{cwd:$d,session_id:"g1",tool_name:"Write",tool_input:{file_path:$f}}'; }
+ev "" | "$R/bin/lean" start >/dev/null
+ev "$PWD/made.py" | "$R/bin/lean" guard
+echo password=abc123 >made.py; echo x >tmp_a; echo x >user.py; echo K=1 >.env
+cp .claude/lean/gc/g1.start "$T/s"; cp .claude/lean/gc/g1.made "$T/m"
+PATH="$T/bad:$PATH" "$R/bin/lean" gc judge g1
+ok "gc: failed model, no move" '[ -f tmp_a ] && [ -f made.py ]'
+cp "$T/s" .claude/lean/gc/g1.start; cp "$T/m" .claude/lean/gc/g1.made
+PATH="$T/stub2:$PATH" "$R/bin/lean" gc judge g1
+ok "gc: junk moved"          '[ ! -e tmp_a ] && [ ! -e made.py ]'
+ok "gc: others survive"      '[ -f old.log ] && [ -f tracked.log ] && [ -f user.py ] && [ -f .env ]'
+ok "gc: secret masked"       '! grep -q abc123 "$T/prompt"'
+ok "gc: reported once"       'ev "" | "$R/bin/lean" start | grep -q "moved to trash.*tmp_a" && ! ev "" | "$R/bin/lean" start | grep -q "moved to trash"'
+"$R/bin/lean" gc restore >/dev/null
+ok "gc: restored"            '[ -f tmp_a ] && [ -f made.py ]'
+cd "$T/repo"
+
 U=$T/.local/share/lean-agent; mkdir -p "$U/bin" "$T/stub"; cp "$R/update.sh" "$U"
 # fake curl serves an "installer" that only leaves a marker
 printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "rev=%%040d\\ntouch \\"$HOME/updated\\"\\n" 1 >"$2"\n' >"$T/stub/curl"; chmod +x "$T/stub/curl"
