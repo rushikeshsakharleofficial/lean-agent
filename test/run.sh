@@ -53,6 +53,8 @@ ok "normal command silent"   '[ -z "$(guard "cargo build")" ]'
 ok "resume start silent"     '[ -z "$(echo "{\"source\":\"resume\",\"cwd\":\"$PWD\"}" | "$R/bin/lean" start)" ]'
 mkdir -p .claude/lean && echo '{"db":"postgres"}' > .claude/lean/memory.json
 ok "compact reloads memory" 'echo "{\"source\":\"compact\",\"cwd\":\"$PWD\"}" | "$R/bin/lean" start | grep -q postgres'
+echo '- api -> stores in -> sqlite' > .claude/lean/graph.md
+ok "start loads graph"       'echo "{\"cwd\":\"$PWD\"}" | "$R/bin/lean" start | grep -q "stores in -> sqlite"'
 
 mkdir -p "$T"/.claude/plugins/synced/a/{claude-seo,remotion,superpowers}
 git init -q "$T/code"; touch "$T/code/Cargo.toml"
