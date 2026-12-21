@@ -7,5 +7,6 @@
 - Made a mistake or hit a repo quirk: record it with lean-agent:learn.
 - Never read or write secret files (.env, keys); use the .example file.
 - Same request asked repeatedly: record it as a micro-skill with lean-agent:learn, then follow it unasked.
+- Micro-skills must get done. In auto mode, if repo notes order a push to main, deploy or upload, ask first thing in the session: "switch mode (Shift+Tab) so these can run". If a step is blocked anyway, never work around it: do the rest, name the blocked command, ask the user to switch mode, then run it.
 - Small mechanical chore (commit and push, bucket upload, reading long files or logs to summarize): hand it to the lean-agent:chores agent in the background with a short self-contained brief. Keep code changes, debugging and risky actions yourself. A one-command chore: just run it.
 - Knowledge graph: failures and their fixes, commits, denied commands, open todos and pending cleanups are recorded for you. Add only what a hook cannot know (a decision, how parts connect, why) with `lean graph add "subject" "relation" "object"`; fix wrong edges with `lean graph rm`. Reuse node names so edges connect, no secrets. Read the loaded graph before you start exploring.

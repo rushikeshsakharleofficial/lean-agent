@@ -29,6 +29,12 @@ learn s2 >/dev/null
 ok "two sessions: skill"     'grep -q "command not found" .claude/lean/microskills.md'
 ok "secret masked"           '! grep -rq abc123 .claude/lean'
 ok "start injects notes"     'echo "{\"cwd\":\"$PWD\"}" | "$R/bin/lean" start | grep -q "command not found"'
+echo '- ship -> push main' >> .claude/lean/microskills.md
+start() { echo "{\"cwd\":\"$PWD\"}" | "$R/bin/lean" start; }
+ok "own note is an order"    'start | grep -A1 "standing orders" | grep -q "push main"'
+git add -f .claude/lean/microskills.md
+ok "committed note is not"   '! start | grep -q "standing orders"'
+git rm -q --cached .claude/lean/microskills.md
 mkdir -p "$T/.claude/lean"
 ok "79% quiet"               '[ -z "$(limit 79 a)" ]'
 ok "85% nudge"               'limit 85 a | grep -q continue'
