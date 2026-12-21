@@ -7,3 +7,4 @@
 - Made a mistake or hit a repo quirk: record it with lean-agent:learn.
 - Never read or write secret files (.env, keys); use the .example file.
 - Same request asked repeatedly: record it as a micro-skill with lean-agent:learn, then follow it unasked.
+- Small mechanical chore (commit and push, bucket upload, reading long files or logs to summarize): hand it to the lean-agent:chores agent in the background with a short self-contained brief. Keep code changes, debugging and risky actions yourself. A one-command chore: just run it.

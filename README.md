@@ -15,6 +15,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 - **Handover:** asks the agent to write `HANDOVER.md` at 80% and 90% usage.
 - **Per-project scope:** switches off unrelated content plugins and connectors in code repos.
 - **Quiet hooks:** they print only when there is something to say.
+- **Haiku chores:** hands commits, uploads and summaries to a small background agent (Claude Code).
 
 ## Install
 
