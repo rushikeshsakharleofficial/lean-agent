@@ -16,19 +16,22 @@ trap 'rm -f "$LOG"; [ -t 1 ] && printf "\033[?25h"' EXIT
 trap '[ -n "$pid" ] && kill $pid 2>/dev/null; exit 130' INT TERM
 V=$(sed -n 's/^version = "\(.*\)"/\1/p' "$R/Cargo.toml")
 done_n=0 total=2
-bar() { local k=$((done_n * 20 / total)) full=#################### rest=--------------------
-  printf '[%s%s] %3d%%' "${full:0:k}" "${rest:0:20-k}" $((done_n * 100 / total)); }
+# same look as the opencode installer: one orange bar, redrawn in place
+bar() {
+  local on off p=$((done_n * 100 / total)); on=$((p * 40 / 100)) off=$((40 - on))
+  printf -v on '%*s' $on ''; printf -v off '%*s' $off ''
+  printf '\033[38;5;214m%s%s %3d%%\033[0m' "${on// /■}" "${off// /･}" $p; }
 ok() {
   [ $done_n -ge $total ] || done_n=$((done_n + 1))
-  [ -t 1 ] && printf '\r\033[K\033[32m✔\033[0m %s %s\n' "$(bar)" "$1" || echo "ok: $(bar) $1"
+  [ -t 1 ] && printf '\r\033[K' || echo "ok: $1"
 }
-# step "label" cmd...: spinner on a terminal, output shown only on failure
+# step "label" cmd...: progress bar on a terminal, output shown only on failure
 step() {
-  local msg=$1 i=0 rc=0 f=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏); shift
+  local msg=$1 rc=0; shift
   "$@" >"$LOG" 2>&1 & pid=$!
   if [ -t 1 ]; then
     printf '\033[?25l'
-    while kill -0 $pid 2>/dev/null; do printf '\r\033[36m%s\033[0m %s %s ' "${f[i++ % 10]}" "$(bar)" "$msg"; sleep 0.1; done
+    while kill -0 $pid 2>/dev/null; do printf '\r\033[K%s %s' "$(bar)" "$msg"; sleep 0.1; done
   fi
   wait $pid || rc=$?
   pid=
@@ -121,4 +124,5 @@ deps() {
 }
 [ -n "$LEAN_NO_DEPS" ] || deps
 done_n=$total
-ok "lean-agent v$V installed, active in new sessions"
+[ -t 1 ] && printf '\r\033[K%s\n' "$(bar)"
+echo "lean-agent v$V installed, active in new sessions"
