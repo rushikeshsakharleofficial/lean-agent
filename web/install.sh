@@ -8,7 +8,7 @@ rev=c9b3e17c73a0cdf33489374a716d68a1f356195d
 die() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
   printf '%s\n' 'Usage: bash install.sh [--replace-te | --uninstall]' \
-    'Requires Bash, Git, jq, and an installed Rust/Cargo toolchain.' \
+    'Requires Bash, Git and jq. Installs Rust with rustup if missing.' \
     'Runs the upstream installer, which edits user-level coding-agent settings.'
 }
 case "${1:-}" in
@@ -26,11 +26,6 @@ esac
 for dep in git jq; do
   command -v "$dep" >/dev/null || die "Missing dependency: $dep."
 done
-if [[ "${1:-}" != --uninstall ]]; then
-  if ! command -v cargo >/dev/null && [[ ! -x "${CARGO_HOME:-$HOME/.cargo}/bin/cargo" ]]; then
-    die 'Install Rust/Cargo from https://rustup.rs/ first; this bootstrap does not install it.'
-  fi
-fi
 [[ ! -L "$dest" ]] || die "Refusing symlink: $dest"
 if [[ ! -e "$dest" ]]; then
   [[ "${1:-}" != --uninstall ]] || die "No Lean Agent installation at $dest."

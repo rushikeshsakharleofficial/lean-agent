@@ -18,7 +18,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 
 ## Install
 
-Run as your normal user. The `curl` installer needs `git`, `jq` and [Rust](https://rustup.rs/). Tested on Linux; macOS is untested.
+Run as your normal user. The `curl` installer needs `git` and `jq`. It installs [Rust](https://rustup.rs/) with rustup if missing. Tested on Linux; macOS is untested.
 
 ```sh
 curl -fsSL https://downloads.sysupdate.in/install.sh | bash                      # install or update
@@ -28,7 +28,7 @@ curl -fsSL https://downloads.sysupdate.in/install.sh | bash -s -- --uninstall
 
 It installs a pinned commit into `~/.local/share/lean-agent`. [Read the script](web/install.sh) before piping it to a shell.
 
-From a clone (installs Rust with rustup if missing):
+From a clone:
 
 ```sh
 git clone https://github.com/rushikeshsakharleofficial/lean-agent.git
