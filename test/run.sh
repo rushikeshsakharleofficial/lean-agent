@@ -51,6 +51,8 @@ done
 ok "apply_patch .env denied" 'jq -nc "{tool_name:\"apply_patch\",tool_input:{command:\"*** Update File: .env\"}}" | "$R/bin/lean" guard | grep -q deny'
 ok "normal command silent"   '[ -z "$(guard "cargo build")" ]'
 ok "resume start silent"     '[ -z "$(echo "{\"source\":\"resume\",\"cwd\":\"$PWD\"}" | "$R/bin/lean" start)" ]'
+mkdir -p .claude/lean && echo '{"db":"postgres"}' > .claude/lean/memory.json
+ok "compact reloads memory" 'echo "{\"source\":\"compact\",\"cwd\":\"$PWD\"}" | "$R/bin/lean" start | grep -q postgres'
 
 mkdir -p "$T"/.claude/plugins/synced/a/{claude-seo,remotion,superpowers}
 git init -q "$T/code"; touch "$T/code/Cargo.toml"

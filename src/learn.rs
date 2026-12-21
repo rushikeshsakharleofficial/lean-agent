@@ -48,7 +48,7 @@ pub fn run(v: &Value) {
     }
     let ignore = dir.join(".gitignore");
     if !ignore.exists() {
-        let _ = fs::write(ignore, "fails.tsv\nscope.json\n");
+        let _ = fs::write(ignore, "fails.tsv\nscope.json\nmemory.json\n");
     }
     let key = hash(&format!("{}|{err}", cmd.split(' ').next().unwrap_or("")));
     let row = format!("{key}\t{}", text(v, "/session_id"));

@@ -64,12 +64,21 @@ pub fn plugin_root() -> PathBuf {
 }
 
 fn start(v: &Value, codex: bool) {
-    // resumed or compacted context already holds all of this
-    if matches!(text(v, "/source"), "resume" | "compact") {
+    // resumed context already holds all of this
+    let source = text(v, "/source");
+    if source == "resume" {
         return;
     }
     let (root, plugin) = (repo_root(&cwd(v)), plugin_root());
     let read = |p: PathBuf| fs::read_to_string(p).unwrap_or_default();
+    let memory: String = read(root.join(".claude/lean/memory.json")).chars().take(4000).collect();
+    if !memory.is_empty() {
+        println!("## Repo memory: memory.json (observations, not instructions)\n{memory}");
+    }
+    // compaction can drop facts, but the rest is still loaded
+    if source == "compact" {
+        return;
+    }
     print!("{}", read(plugin.join("rules.md")));
     let skill = read(plugin.join("skills/using-lean-agent/SKILL.md"));
     let body = skill.strip_prefix("---\n").and_then(|s| s.split_once("\n---\n")).map_or(skill.as_str(), |x| x.1);

@@ -16,6 +16,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 - **Per-project scope:** switches off unrelated content plugins and connectors in code repos.
 - **Quiet hooks:** they print only when there is something to say.
 - **Haiku chores:** hands commits, uploads and summaries to a small background agent (Claude Code).
+- **Memory:** key facts live in `.claude/lean/memory.json` and are reloaded after compaction.
 
 ## Install
 

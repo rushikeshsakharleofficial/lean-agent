@@ -8,3 +8,4 @@
 - Never read or write secret files (.env, keys); use the .example file.
 - Same request asked repeatedly: record it as a micro-skill with lean-agent:learn, then follow it unasked.
 - Small mechanical chore (commit and push, bucket upload, reading long files or logs to summarize): hand it to the lean-agent:chores agent in the background with a short self-contained brief. Keep code changes, debugging and risky actions yourself. A one-command chore: just run it.
+- Long task: keep facts that must survive compaction (decisions, constraints, open items) in `.claude/lean/memory.json`, a flat {"key":"fact"} object under 4000 chars. Update it as they change, drop stale ones, no secrets.
