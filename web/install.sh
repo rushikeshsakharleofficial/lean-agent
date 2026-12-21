@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo=https://github.com/rushikeshsakharleofficial/lean-agent.git
-rev=ee79a6c50c580b01690770e4d69cb6061908be75
+rev=fd5ef3ce9f7e9c53ad6de68d2ae9dff10608140d
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
