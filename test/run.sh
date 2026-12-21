@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # self-check for every hook; runs in a throwaway HOME
+[ -n "$BASH_VERSION" ] || exec bash "$0"  # brace expansion below needs bash
 R=$(cd "$(dirname "$0")/.." && pwd)
 export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
 "$CARGO_HOME/bin/cargo" build --release --quiet --manifest-path "$R/Cargo.toml" || exit 1
