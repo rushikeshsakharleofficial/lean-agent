@@ -124,6 +124,7 @@ deps() {
   step "Installing uv to ~/.local/bin" uv_get || echo "warn: uv not installed"
 }
 [ -n "$LEAN_NO_DEPS" ] || deps
+git -C "$R" rev-parse HEAD >"$R/bin/rev" 2>/dev/null || true
 done_n=$total
 [ -t 1 ] && printf '\r\033[K%s\n' "$(bar)"
 echo "lean-agent $ver installed, active in new sessions"

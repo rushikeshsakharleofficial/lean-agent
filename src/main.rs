@@ -4,8 +4,9 @@ mod limit;
 mod scope;
 mod secret;
 
+use std::os::unix::process::CommandExt;
 use serde_json::{json, Value};
-use std::{env, fs, io::Read, path::{Path, PathBuf}, process::Command};
+use std::{env, fs, io::Read, path::{Path, PathBuf}, process::{Command, Stdio}};
 
 fn main() {
     // a broken hook must never break the session
@@ -79,6 +80,10 @@ fn start(v: &Value, codex: bool) {
     if source == "compact" {
         return;
     }
+    // own process group and no pipes, so the session never waits for the network
+    let mut update = Command::new("bash");
+    update.arg(plugin.join("update.sh")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    let _ = update.process_group(0).spawn();
     print!("{}", read(plugin.join("rules.md")));
     let skill = read(plugin.join("skills/using-lean-agent/SKILL.md"));
     let body = skill.strip_prefix("---\n").and_then(|s| s.split_once("\n---\n")).map_or(skill.as_str(), |x| x.1);

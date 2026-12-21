@@ -14,6 +14,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 - **Learns from failures:** the same error in two sessions is saved to `<repo>/.claude/lean/microskills.md`.
 - **Handover:** asks the agent to write `HANDOVER.md` at 80% and 90% usage.
 - **Per-project scope:** switches off unrelated content plugins and connectors in code repos.
+- **Auto-update:** a `curl` install checks once a day at session start and runs the new installer in the background (log: `bin/update.log`). Set `LEAN_NO_UPDATE=1` to turn it off.
 - **Quiet hooks:** they print only when there is something to say.
 - **Haiku chores:** hands commits, uploads and summaries to a small background agent (Claude Code).
 - **Memory:** key facts live in `.claude/lean/memory.json` and are reloaded after compaction.

@@ -66,6 +66,12 @@ ok "enable sticks"           '! grep -q claude-seo "$L"'
 ok "opencode blocks .env"    'node --input-type=module -e "const p=await (await import(\"$R/adapters/opencode/lean-agent.js\")).default({directory:\"$PWD\"}); await p[\"tool.execute.before\"]({tool:\"read\"},{args:{filePath:\".env\"}}).then(()=>process.exit(1),()=>{})"'
 ok "agy injects rules"       'bash "$R/adapters/agy/start.sh" | jq -e ".injectSteps[0]" >/dev/null'
 ok "versions match"          'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" "$R/Cargo.toml"); ! jq -r .version "$R"/.claude-plugin/plugin.json "$R"/.codex-plugin/plugin.json "$R"/adapters/agy/plugin.json | grep -qvx "$v"'
+U=$T/.local/share/lean-agent; mkdir -p "$U/bin" "$T/stub"; cp "$R/update.sh" "$U"
+# fake curl serves an "installer" that only leaves a marker
+printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "rev=%%040d\\ntouch \\"$HOME/updated\\"\\n" 1 >"$2"\n' >"$T/stub/curl"; chmod +x "$T/stub/curl"
+ok "update runs new installer" 'PATH="$T/stub:$PATH" bash "$U/update.sh"; [ -f "$T/updated" ]'
+ok "update once a day"         'rm "$T/updated"; PATH="$T/stub:$PATH" bash "$U/update.sh"; [ ! -f "$T/updated" ]'
+ok "update can be turned off"  'rm "$U/bin/update.stamp"; LEAN_NO_UPDATE=1 PATH="$T/stub:$PATH" bash "$U/update.sh"; [ ! -f "$T/updated" ]' 
 
 echo "{\"model\":\"x\"}" >"$T/.claude/settings.json"
 bash "$R/install.sh" >/dev/null; a=$(jq -S . "$T/.claude/settings.json")
