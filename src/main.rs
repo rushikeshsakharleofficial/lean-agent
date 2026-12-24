@@ -5,6 +5,7 @@ mod learn;
 mod limit;
 mod scope;
 mod secret;
+mod tokens;
 
 use std::os::unix::process::CommandExt;
 use serde_json::{json, Value};
@@ -25,6 +26,9 @@ fn main() {
     if env::var_os("LEAN_GC").is_some() {
         return;
     }
+    if arg(0) == "tokens" {
+        return tokens::cli();
+    }
     if arg(0) == "graph" {
         return graph::cli(&args[1..]);
     }
@@ -40,6 +44,7 @@ fn main() {
         "post" => graph::post(&v),
         "end" => {
             graph::end(&v);
+            tokens::end(&v);
             gc::end(&v);
         }
         "limit" => limit::run(&v),

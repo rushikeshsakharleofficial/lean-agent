@@ -129,6 +129,18 @@ ok "gc: reported once"       'ev "" | "$R/bin/lean" start | grep -q "moved to tr
 ok "gc: restored"            '[ -f tmp_a ] && [ -f made.py ]'
 cd "$T/repo"
 
+# token map: buckets, status row, unused MCP server off after 5 sessions, heavy result noted
+big=$(head -c 40000 /dev/zero | tr '\0' x)
+{ echo '{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__zz__a","Bash"]}}'
+  jq -nc '{type:"assistant",message:{id:"m",usage:{input_tokens:1,cache_creation_input_tokens:50,cache_read_input_tokens:0,output_tokens:3},content:[{type:"tool_use",id:"u",name:"Read",input:{file_path:"big.txt"}}]}}'
+  jq -nc --arg b "$big" '{type:"user",message:{content:[{type:"tool_result",tool_use_id:"u",content:$b}]}}'; } >"$T/tr.jsonl"
+for i in 1 2 3 4 5; do jq -nc --arg d "$PWD" --arg t "$T/tr.jsonl" --arg s "t$i" '{cwd:$d,transcript_path:$t,session_id:$s}' | "$R/bin/lean" end; done
+ok "tokens: recorded"        '[ "$(wc -l <.claude/lean/tokens.jsonl)" = 5 ] && jq -e ".b.base==51 and .b[\"tool:Read\"]==10000" <(tail -1 .claude/lean/tokens.jsonl) >/dev/null'
+ok "tokens: status row"      'echo "{\"cwd\":\"$PWD\"}" | "$R/bin/lean" status | grep -q "tokens: tool:Read 10k"'
+ok "tokens: unused mcp off"  'jq -e ".permissions.deny|index(\"mcp__zz\")" .claude/settings.local.json >/dev/null'
+ok "tokens: heavy noted"     'grep -q "heavy again: big.txt" .claude/lean/microskills.md'
+rm -f .claude/lean/microskills.md
+
 U=$T/.local/share/lean-agent; mkdir -p "$U/bin" "$T/stub"; cp "$R/update.sh" "$U"
 # fake curl serves an "installer" that only leaves a marker
 printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "rev=%%040d\\ntouch \\"$HOME/updated\\"\\n" 1 >"$2"\n' >"$T/stub/curl"; chmod +x "$T/stub/curl"

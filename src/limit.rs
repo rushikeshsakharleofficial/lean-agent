@@ -1,5 +1,5 @@
 // usage state from the status line; one nudge at >=80% and one at >=90% per session
-use crate::{home, say, text};
+use crate::{home, say, text, tokens};
 use serde_json::{json, Value};
 use std::fs;
 
@@ -24,7 +24,7 @@ pub fn status(v: &Value) {
         m => m,
     };
     let five = five.map_or(String::new(), |p| format!(" | 5h {}%", p.floor()));
-    println!("{model} | ctx {}%{five}", ctx.unwrap_or(0.0).floor());
+    println!("{model} | ctx {}%{five}{}", ctx.unwrap_or(0.0).floor(), tokens::line(v));
 }
 
 pub fn run(v: &Value) {

@@ -18,6 +18,7 @@ A plugin that helps coding agents spend fewer tokens and stay away from secret f
 - **Auto-update:** a `curl` install checks once a day at session start and runs the new installer in the background (log: `bin/update.log`). Set `LEAN_NO_UPDATE=1` to turn it off.
 - **Quiet hooks:** they print only when there is something to say.
 - **Haiku chores:** hands commits, uploads and summaries to a small background agent (Claude Code).
+- **Token map:** the status line shows the three biggest token users of your last session (base prompt, tool results, MCP servers, skills), and `lean tokens` prints the table. It only reads the transcript, so it costs no model tokens (running `! lean tokens` inside a session adds its output to the context). An MCP server that was loaded but never called in 5 sessions is switched off for the repo (`lean scope --enable NAME` undoes it), and a tool result over ~8k tokens is saved to the graph with a cheaper way to ask.
 - **Knowledge graph:** what the agent learns is saved as `subject -> relation -> object` edges in an indexed `.claude/lean/graph.json` and loaded into every new session, headless runs included. In Claude Code the hooks record error fixes, commits, files changed together, denied commands, open todos and pending cleanups with no model call; the agent adds decisions with `lean graph add`.
 
 ## Install

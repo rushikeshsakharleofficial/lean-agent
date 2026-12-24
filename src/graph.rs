@@ -22,7 +22,7 @@ pub fn dir(root: &Path) -> PathBuf {
     let _ = fs::create_dir_all(&dir);
     let ignore = dir.join(".gitignore");
     let mut old = fs::read_to_string(&ignore).unwrap_or_default();
-    let missing: Vec<&str> = ["fails.tsv", "scope.json", "memory.json", "graph.md", "graph.json", "session-*.tsv"]
+    let missing: Vec<&str> = ["fails.tsv", "scope.json", "memory.json", "graph.md", "graph.json", "session-*.tsv", "tokens.jsonl"]
         .into_iter()
         .filter(|w| !old.lines().any(|l| l == *w))
         .collect();

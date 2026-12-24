@@ -63,6 +63,23 @@ fn enable(root: &Path, name: &str) {
     println!("{name} on from next session");
 }
 
+// switch one connector off for this repo (token map found it unused); `--enable` undoes it
+pub fn off(root: &Path, name: &str) {
+    let (settings, state) = (root.join(".claude/settings.local.json"), root.join(".claude/lean/scope.json"));
+    let (Some(mut f), Some(mut s)) = (load(&settings, json!({})), load(&state, json!({"off": [], "keep": []}))) else { return };
+    if strings(&s["keep"]).iter().any(|k| k == name) {
+        return;
+    }
+    if !f["permissions"].is_object() {
+        f["permissions"] = json!({});
+    }
+    add(&mut f["permissions"]["deny"], name);
+    add(&mut s["off"], name);
+    let _ = fs::create_dir_all(root.join(".claude/lean"));
+    save(&settings, &f);
+    save(&state, &s);
+}
+
 fn synced(name: &str) -> bool {
     let dirs = fs::read_dir(home().join(".claude/plugins/synced"));
     dirs.is_ok_and(|d| d.flatten().any(|e| e.path().join(name).exists()))
