@@ -199,7 +199,11 @@ pub fn line(v: &Value) -> String {
     let max = t.first().map_or(1, |x| *x.1);
     let parts: Vec<String> = t.iter().map(|(n, c)| format!("{n} {} {}", k(**c), bar(**c, max))).collect();
     let off = fs::read_to_string(root.join(".claude/lean/scope.json")).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).map_or(0, |s| names(&s["off"]).len());
-    let tail = if off > 0 { format!("  ({off} off)") } else { String::new() };
+    let all = entries(&root);
+    let used: HashSet<&str> = all.iter().flat_map(|e| names(&e["used"])).collect();
+    let idle = names(&last["loaded"]).into_iter().filter(|x| !used.contains(x)).count();
+    let tail = [(off, "off"), (idle, "idle")].iter().filter(|x| x.0 > 0).map(|x| format!(" {} {}", x.0, x.1)).collect::<String>();
+    let tail = if tail.is_empty() { tail } else { format!("  ({})", tail.trim()) };
     format!("\ntokens: {}{tail}", parts.join(" | "))
 }
 
