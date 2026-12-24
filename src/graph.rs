@@ -166,7 +166,21 @@ fn fixed(root: &Path, file: &Path, cmd: &str) {
     let mut files: Vec<&str> = rows[at..].iter().filter(|r| r[0] == "edit").filter_map(|r| r.get(1).copied()).collect();
     files.sort();
     files.dedup();
+    // a different command that worked: keep it as a rule for every new session, no 2-session wait
+    let ok_cmd = mask(cmd.lines().next().unwrap_or(""));
+    if !ok_cmd.is_empty() && ok_cmd != failed_cmd {
+        let rule = format!("- `{failed_cmd}` failed ({err}); this works: `{ok_cmd}` <!--fix-->");
+        let notes = dir(root).join("microskills.md");
+        if !fs::read_to_string(&notes).unwrap_or_default().contains(&rule) {
+            if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(notes) {
+                let _ = writeln!(f, "{rule}");
+            }
+        }
+    }
     update(root, |e| {
+        if !ok_cmd.is_empty() && ok_cmd != failed_cmd {
+            bump(e, failed_cmd, "works as", &ok_cmd);
+        }
         bump(e, failed_cmd, "failed with", err);
         if !files.is_empty() {
             bump(e, err, "fixed by editing", &files[..files.len().min(5)].join(", "));

@@ -1,6 +1,6 @@
 {
   "name": "lean-agent",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "license": "MIT",
   "description": "Token optimizer: terse replies, tight commands, .venv guard, learned micro-skills, handover near limits",
   "author": { "name": "rushikesh" }

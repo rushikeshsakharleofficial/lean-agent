@@ -141,6 +141,12 @@ ok "tokens: unused mcp off"  'jq -e ".permissions.deny|index(\"mcp__zz\")" .clau
 ok "tokens: heavy noted"     'grep -q "heavy again: big.txt" .claude/lean/microskills.md'
 rm -f .claude/lean/microskills.md
 
+# failed command, then a different one that works: kept at once as a rule for new sessions
+jq -nc --arg d "$PWD" '{cwd:$d,session_id:"fx",tool_input:{command:"make test"},error:"Exit code 2\nmake: no rule"}' | "$R/bin/lean" fail
+jq -nc --arg d "$PWD" '{cwd:$d,session_id:"fx",tool_name:"Bash",tool_input:{command:"make test -j2"}}' | "$R/bin/lean" post
+ok "fix: rule saved"         'grep -q "make test. failed .*this works: .make test -j2" .claude/lean/microskills.md'
+ok "fix: loaded next session" 'ev "" | "$R/bin/lean" start | grep -q "this works: .make test -j2"'
+
 U=$T/.local/share/lean-agent; mkdir -p "$U/bin" "$T/stub"; cp "$R/update.sh" "$U"
 # fake curl serves an "installer" that only leaves a marker
 printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "rev=%%040d\\ntouch \\"$HOME/updated\\"\\n" 1 >"$2"\n' >"$T/stub/curl"; chmod +x "$T/stub/curl"
