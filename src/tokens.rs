@@ -24,8 +24,9 @@ fn server(tool: &str) -> Option<String> {
 // chars/4: a rough estimate, good enough to rank
 fn est(v: &Value) -> u64 {
     let n = match v {
+        Value::Null => 0,
         Value::String(s) => s.chars().count(),
-        Value::Array(a) => a.iter().map(|x| x.get("text").and_then(Value::as_str).map_or(0, |t| t.chars().count())).sum(),
+        Value::Array(a) => a.iter().map(|x| x.get("text").unwrap_or(x).as_str().map_or(0, |t| t.chars().count())).sum(),
         _ => v.to_string().len(),
     };
     n as u64 / 4
@@ -87,7 +88,12 @@ pub fn scan(raw: &str) -> Scan {
             },
             "attachment" => match text(&v, "/attachment/type") {
                 "hook_additional_context" => add("hooks".into(), est(&v["attachment"])),
+                "skill_listing" => add("base:skills".into(), est(&v["attachment"]["content"])),
+                "agent_listing_delta" => add("base:skills".into(), est(&v["attachment"]["addedLines"])),
+                "mcp_instructions_delta" => add("base:mcp".into(), est(&v["attachment"]["addedBlocks"])),
+                "hook_success" if text(&v, "/attachment/hookEvent") == "SessionStart" => add("base:hooks".into(), est(&v["attachment"]["stdout"])),
                 "deferred_tools_delta" => {
+                    add("base:mcp".into(), est(&v["attachment"]["addedLines"]));
                     for n in v.pointer("/attachment/addedNames").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
                         if let Some(sv) = server(n) {
                             push(&mut s.loaded, sv);
@@ -99,6 +105,10 @@ pub fn scan(raw: &str) -> Scan {
             _ => {}
         }
     }
+    // the rest of base: system prompt, built-in tools, CLAUDE.md
+    let parts: u64 = ["skills", "mcp", "hooks"].iter().map(|p| s.buckets.get(&format!("base:{p}")).copied().unwrap_or(0)).sum();
+    let base = s.buckets.get("base").copied().unwrap_or(0);
+    s.buckets.insert("base:other".into(), base.saturating_sub(parts));
     s
 }
 
@@ -111,7 +121,7 @@ fn bar(n: u64, max: u64) -> String {
 }
 
 fn top(b: &BTreeMap<String, u64>, n: usize) -> Vec<(&String, &u64)> {
-    let mut all: Vec<_> = b.iter().collect();
+    let mut all: Vec<_> = b.iter().filter(|(n, _)| !n.starts_with("base:")).collect();
     all.sort_by(|a, b| b.1.cmp(a.1));
     all.truncate(n);
     all
@@ -139,13 +149,16 @@ fn fix(tool: &str) -> &'static str {
 pub fn end(v: &Value) {
     let path = text(v, "/transcript_path");
     let Ok(raw) = (!path.is_empty()).then(|| fs::read_to_string(path)).unwrap_or(Err(std::io::ErrorKind::NotFound.into())) else { return };
-    let root = repo_root(&cwd(v));
-    let s = scan(&raw);
+    record(&repo_root(&cwd(v)), text(v, "/session_id"), &raw, true);
+}
+
+fn record(root: &Path, sid: &str, raw: &str, auto_off: bool) {
+    let (root, sid) = (root.to_path_buf(), sid.to_string());
+    let s = scan(raw);
     if s.buckets.is_empty() {
         return;
     }
     let mut all = entries(&root);
-    let sid = text(v, "/session_id").to_string();
     all.retain(|e| e["sid"] != sid);
     let heavy: Vec<String> = s.heavy.iter().map(|h| format!("{} {}", h.0, h.1)).collect();
     // heavy in an earlier session too: keep as a repo note, not an order (<!--key-->)
@@ -168,7 +181,7 @@ pub fn end(v: &Value) {
     let _ = fs::write(graph::dir(&root).join("tokens.jsonl"), body);
     // loaded in this session, unused in the last WINDOW sessions
     let recent = &all[all.len().saturating_sub(WINDOW)..];
-    if recent.len() < WINDOW || !root.join(".git").exists() || root == home() {
+    if !auto_off || recent.len() < WINDOW || !root.join(".git").exists() || root == home() {
         return;
     }
     let used: HashSet<&str> = recent.iter().flat_map(|e| names(&e["used"])).collect();
@@ -190,8 +203,23 @@ pub fn line(v: &Value) -> String {
     format!("\ntokens: {}{tail}", parts.join(" | "))
 }
 
-pub fn cli() {
+// `lean tokens --import`: fill the map from this repo's past transcripts, no auto-off
+fn import(root: &Path) {
+    let slug: String = root.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let mut files: Vec<_> = fs::read_dir(home().join(".claude/projects").join(slug)).into_iter().flatten().flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "jsonl")).collect();
+    files.sort_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
+    for e in files {
+        let sid = e.path().file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        record(root, &sid, &fs::read_to_string(e.path()).unwrap_or_default(), false);
+    }
+}
+
+pub fn cli(args: &[String]) {
     let root = repo_root(&env::current_dir().unwrap_or_default());
+    if args.first().is_some_and(|a| a == "--import") {
+        import(&root);
+    }
     let all = entries(&root);
     if all.is_empty() {
         return println!("no sessions recorded yet; one is saved when a session ends");
@@ -211,6 +239,11 @@ pub fn cli() {
     for (n, c) in t {
         println!("{n:28} {:>6} {}", k(*c), bar(*c, max));
     }
+    println!("\nbase split, per session:");
+    for p in ["skills", "mcp", "hooks", "other"] {
+        let (n, b) = (sum.get(&format!("base:{p}")).copied().unwrap_or(0), sum.get("base").copied().unwrap_or(1));
+        println!("  {p:26} {:>6} {}", k(n / all.len() as u64), bar(n, b));
+    }
     let used: HashSet<&str> = all.iter().flat_map(|e| names(&e["used"])).collect();
     let idle: Vec<&str> = names(&all[all.len() - 1]["loaded"]).into_iter().filter(|x| !used.contains(x)).collect();
     if !idle.is_empty() {
@@ -227,6 +260,7 @@ mod tests {
         let big = "x".repeat(40000);
         let raw = [
             json!({"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__a__t","Bash"]}}),
+            json!({"type":"attachment","attachment":{"type":"skill_listing","content":"y".repeat(400)}}),
             json!({"type":"assistant","message":{"id":"1","usage":{"input_tokens":2,"cache_creation_input_tokens":100,"cache_read_input_tokens":10,"output_tokens":5},
                 "content":[{"type":"tool_use","id":"u1","name":"Read","input":{"file_path":"f.rs"}},{"type":"tool_use","id":"u2","name":"mcp__b__q","input":{}}]}}),
             json!({"type":"assistant","message":{"id":"1","usage":{"output_tokens":5},"content":[]}}),
@@ -235,6 +269,7 @@ mod tests {
         let s = scan(&raw);
         assert_eq!(s.buckets["base"], 112);
         assert_eq!(s.buckets["output"], 5);
+        assert_eq!((s.buckets["base:skills"], s.buckets["base:other"]), (100, 12));
         assert_eq!(s.buckets["tool:Read"], 10000);
         assert_eq!(s.loaded, ["mcp__a"]);
         assert_eq!(s.used, ["mcp__b"]);

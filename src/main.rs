@@ -27,7 +27,7 @@ fn main() {
         return;
     }
     if arg(0) == "tokens" {
-        return tokens::cli();
+        return tokens::cli(&args[1..]);
     }
     if arg(0) == "graph" {
         return graph::cli(&args[1..]);
